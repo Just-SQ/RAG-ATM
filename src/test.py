@@ -3,33 +3,35 @@ def chunking(file_content: str) -> dict[tuple[int, int], str]:
     chunks: dict[tuple[int, int], str] = {}
     merge_lines: str = ""
     start: int = 0
-    inside_part: bool = False
     inside_fence: bool = False
     for line in file_content.splitlines(True):
         strp_ln: str = line.strip()
-        if ("~~~" in line or "```" in line) and inside_fence:
-            inside_fence = not inside_fence
         if strp_ln.startswith("~~~") or strp_ln.startswith("```"):
             inside_fence = not inside_fence
         if strp_ln.startswith("#") and not inside_fence:
-            if inside_part:
-                inside_part = not inside_part
-                if start + len(merge_lines) - start < 100 \
-                and len(merge_lines + line) <= max_chunk_size:
-                    merge_lines += line
-                    continue
+            if len(merge_lines) > 100:
                 chunks[(start, start + len(merge_lines))] = merge_lines
-            inside_part = not inside_part
-            start = file_content.index(line)
-            merge_lines = line
+                start += len(merge_lines)
+                merge_lines = line
+                continue
+
+            merge_lines += line
         elif len(merge_lines + line) <= max_chunk_size:
             merge_lines += line
         else:
             chunks[(start, start + len(merge_lines))] = merge_lines
-            merge_lines = ""
-
+            start += len(merge_lines)
+            merge_lines = line
     chunks[(start, start + len(merge_lines))] = merge_lines
     return chunks
+    # chunks: list = []
+    # chunk = file_content
+    # start = 0
+    # while start < len(file_content):
+    #     chunk = file_content[start: start + 2000]
+    #     chunks[start, start + 2000] = chunk
+    #     start += len(chunk)
+    # return chunks
 
 file_content = """# Releasing vLLM
 
