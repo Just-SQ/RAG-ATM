@@ -1,11 +1,26 @@
 
 
 
-class PyChunking:
-    def __init__(self, path: str) -> None:
-        self.path: str = path
-        self.file_content: str | None = None
+class MdChunking:
+    def __init__(self, max_chunk_size: int = 2000) -> None:
+        # self.path: str = path
+        self.file_content: str = ""
+        self.chunks: dict[tuple[int, int, str], str] = {}
+        self.max_chunk_size: int = max_chunk_size
 
-    def loading_file(self):
-        with open(self.path, "r") as f:
+    # def loading_file(self, path: str):
+
+    def chunking(self, path: str) -> None:
+        with open(path, "r") as f:
             self.file_content = f.read()
+        merge_lines: str = ""
+        start: int = 0
+        for line in self.file_content.splitlines():
+            end: int = self.file_content.index(line) + len(line)
+            if line.strip().startswith("#"):
+                start = self.file_content.index(line)
+                merge_lines = line
+            elif len(merge_lines + line) <= self.max_chunk_size:
+                merge_lines += line
+            else:
+                self.chunks[(start, end, path)] = merge_lines
