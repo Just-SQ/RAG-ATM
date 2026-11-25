@@ -1,33 +1,42 @@
 
-
-
 class MdChunking:
-    def __init__(self, max_chunk_size: int = 2000) -> None:
-        # self.path: str = path
-        self.file_content: str = ""
+    def __init__(self, max_chunk_size: int = 2000, min_chunk_size: int = 500) -> None:
         self.chunks: dict[tuple[int, int, str], str] = {}
         self.max_chunk_size: int = max_chunk_size
-
-    # def loading_file(self, path: str):
+        self.min_chunk_size: int = min_chunk_size
 
     def chunking(self, path: str) -> None:
         with open(path, "r") as f:
-            self.file_content = f.read()
-        # merge_lines: str = ""
-        # start: int = 0
-        # for line in self.file_content.splitlines():
-        #     end: int = self.file_content.index(line) + len(line)
-        #     if line.strip().startswith("#"):
-        #         start = self.file_content.index(line)
-        #         merge_lines = line
-        #     elif len(merge_lines + line) <= self.max_chunk_size:
-        #         merge_lines += line
-        #     else:
-        #         self.chunks[(start, end, path)] = merge_lines
-        chunks = []
-        chunk = self.file_content
-        start = 0
-        while chunk[start:]:
-            i = start + 2000
-            chunks.append(chunk[start: start + 2000])
-            start += i
+            file_content: str = f.read()
+        buff: str = ""
+        start: int = 0
+        chunks: dict[tuple[int, int, str], str] = self.chunks
+        inside_fence: bool = False
+
+        def flush():
+            nonlocal buff, start, chunks
+            if buff.strip():
+                chunks[(start, start + len(buff), path)] = buff
+            start += len(buff)
+            buff = ""
+        
+        for line in file_content.splitlines(True):
+            
+            strp_ln: str = line.strip()
+            
+            if strp_ln.startswith("```") or strp_ln.startswith("~~~"):
+                inside_fence = not inside_fence
+            
+            is_heading: bool = not inside_fence and strp_ln.startswith("#")
+            overflow: bool = len(buff + line) > self.max_chunk_size
+            if len(buff) >= self.min_chunk_size and (is_heading or overflow):
+                flush()
+            
+            buff += line
+            while len(buff) > self.max_chunk_size:
+                rest: str = buff[self.max_chunk_size:]
+                buff = buff[:self.max_chunk_size]
+                flush()
+                buff = rest
+        
+        flush()
