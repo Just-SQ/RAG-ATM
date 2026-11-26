@@ -200,17 +200,41 @@ class CallableInductorPass(InductorPass):
 '''
 
 
-chunks = pychunking(file_content)
+# chunks = pychunking(file_content)
 
-for key, val in chunks.items():
-    start, end = key
-    print("===================================")
-    print(f"the start is {start} and the end is {end}")
-    if val == file_content[start:end]:
-        print("YEEEEEEEEEEEEEEEEEEEEEES")
-    print()
-    print(val)
-    print("===================================")
+# for key, val in chunks.items():
+#     start, end = key
+#     print("===================================")
+#     print(f"the start is {start} and the end is {end}")
+#     if val == file_content[start:end]:
+#         print("YEEEEEEEEEEEEEEEEEEEEEES")
+#     print()
+#     print(val)
+#     print("===================================")
+
+import re
+def load_stopwords() -> set[str]:
+    with open("src/stopwords.txt") as f:
+        stopwords: set[str] = set(f.read().splitlines())
+    return stopwords
+
+
+def tokenize(text: str) -> list[str]:
+    stopwords = load_stopwords()
+    words: list[str] = text.lower().split()
+    tokens: list[str] = []
+    # stemmer = PorterStemmer() maybe later
+    for word in words:
+        splited_word: list[str] = re.findall("[a-z0-9]+", word)
+        for w in splited_word:
+            if w not in stopwords:
+                tokens.append(w)
+
+    return tokens
+
+s = "what_do I use load_lora_adapter?"
+ss = tokenize(s)
+print(ss)
 
 
 # import ast
