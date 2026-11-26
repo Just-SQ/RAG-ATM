@@ -1,3 +1,5 @@
+import ast
+
 
 class MdChunking:
     def __init__(self, max_chunk_size: int = 2000, min_chunk_size: int = 500) -> None:
@@ -39,4 +41,44 @@ class MdChunking:
                 flush()
                 buff = rest
         
+        flush()
+
+
+class PyChunking:
+    def __init__(self, max_chunk_size: int = 2000, min_chunk_size: int = 500) -> None:
+        self.chunks: dict[tuple[int, int, str], str] = {}
+        self.max_chunk_size: int = max_chunk_size
+        self.min_chunk_size: int = min_chunk_size
+
+    def chunking(self, path: str) -> None:
+        with open(path, "r") as f:
+            file_content: str = f.read()
+        buff: str = ""
+        start: int = 0
+        chunks: dict[tuple[int, int, str], str] = self.chunks
+
+        def flush():
+            nonlocal buff, start, chunks
+            if buff.strip():
+                chunks[(start, start + len(buff), path)] = buff
+            start += len(buff)
+            buff = ""
+
+        tree = ast.parse(file_content)
+        lines: list[str] = file_content.splitlines(True)
+        prev_end: int = 0
+        for node in tree.body:
+            buff += "".join(lines[prev_end: node.end_lineno])
+            prev_end = node.end_lineno
+            if isinstance(node, (ast.FunctionDef, ast.AsyncFunctionDef, ast.ClassDef)):
+                if self.min_chunk_size < len(buff) <= self.max_chunk_size:
+                    flush()
+
+            while len(buff) > self.max_chunk_size:
+                rest: str = buff[self.max_chunk_size:]
+                buff = buff[:self.max_chunk_size]
+                flush()
+                buff = rest
+
+        buff += "".join(lines[prev_end:]) # trailing comments case
         flush()
