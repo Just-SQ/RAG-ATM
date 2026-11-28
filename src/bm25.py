@@ -35,7 +35,7 @@ class Bm25:
         top_k: list[tuple[int, int, str]] = []
         for id in list(bm25_scores)[:k]:
             top_k.append(self.index["chunks"][id])
-            print(f"score for {id} is {bm25_scores[id]}")
+            # print(f"score for {id} is {bm25_scores[id]}")
 
         return top_k
 

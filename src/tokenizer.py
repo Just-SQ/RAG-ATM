@@ -4,8 +4,12 @@ import math
 import os
 import json
 from typing import Any
+from tqdm import tqdm
+from chunking import MdChunking, PyChunking
+from pathlib import Path
 
 chunk_id=tuple[int, int , str]
+EXTENSIONS: set[str] = {".py", ".md", ".txt"}
 
 class Tokenizer:
     def __init__(self):
@@ -30,10 +34,34 @@ class Tokenizer:
 # Index: each chunk, the words it contain and how many time
 # Inverted Index: each word, which chunk contain it and how many time (it's better cause when we have the word we don't have to go through each chunk)
 class InvertedIndex:
-    def __init__(self, chunks: dict[chunk_id, str]):
-        self.chunks: dict[chunk_id, str] = chunks
+    def __init__(self, max_chunk_size: int):
+        self.max_chunk_size: int = max_chunk_size
+        self.chunks: dict[chunk_id, str] = self.chunk_data()
         self.tokenizer: Tokenizer = Tokenizer()
         self.index: dict[str, Any] = {}
+
+    def collect_files(self, root: str = "data/raw") -> list[str]:
+        """Return the sorted paths of all indexable files under root."""
+        files: list[str] = []
+        for path in Path(root).rglob("*"):
+            hidden: bool = any(part.startswith(".") for part in path.parts)
+            if path.is_file() and path.suffix in EXTENSIONS and not hidden:
+                files.append(path.as_posix())
+        return sorted(files)
+
+    def chunk_data(self):
+        files_path: list[str] = self.collect_files()
+        py_strat: PyChunking = PyChunking(self.max_chunk_size)
+        md_strat: MdChunking = MdChunking(self.max_chunk_size)
+        chunks: dict[tuple[int, int, str], str] = {}
+        for path in tqdm(files_path):
+            if path.endswith(".py"):
+                strat = py_strat
+            else:
+                strat = md_strat
+            strat.chunking(path)
+        chunks = py_strat.chunks | md_strat.chunks
+        return chunks
 
     def build(self) -> None:
         self.index["chunks"] = []  # list of list[file_path, start, end] (position is chunk id)
@@ -43,7 +71,7 @@ class InvertedIndex:
         self.index["idf"] = {}  # {term: idf}
         id: int = 0
         chunks_tokens_len: int = 0
-        for chunkID, chunk in self.chunks.items():
+        for chunkID, chunk in tqdm(self.chunks.items()):
             terms: list[str] = self.tokenizer.tokenize(chunk)
             self.index["chunks"].append(list(chunkID))
             self.index["lengths"].append(len(terms))
@@ -58,7 +86,7 @@ class InvertedIndex:
 
         self.index["avgdl"] = chunks_tokens_len / len(self.chunks)
         
-        for term, chunks in self.index["terms"].items():
+        for term, chunks in tqdm(self.index["terms"].items()):
             df: int = len(chunks)
             self.index["idf"][term] = math.log((len(self.chunks) - df + 0.5) / (df + 0.5))
 
