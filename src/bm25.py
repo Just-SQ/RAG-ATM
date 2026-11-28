@@ -1,9 +1,9 @@
 from typing import Any
-from tokenizer import Tokenizer
+from .tokenizing import Tokenizer
 
 
 class Bm25:
-    def __init__(self, index: dict[str, Any]):
+    def __init__(self, index: dict[str, Any]) -> None:
         self.index: dict[str, Any] = index
         self.tokenizer: Tokenizer = Tokenizer()
 
@@ -28,14 +28,15 @@ class Bm25:
                     bm25_scores[id] = 0
                 bm25_scores[id] += score
 
-        bm25_scores = dict(sorted(bm25_scores.items(), key=lambda item: item[1], reverse=True))
+        bm25_scores = dict(
+            sorted(bm25_scores.items(), key=lambda item: item[1], reverse=True)
+        )
         return bm25_scores
 
-    def get_top_k(self, k: int, bm25_scores: dict[int, float]) -> list[tuple[int, int, str]]:
-        top_k: list[tuple[int, int, str]] = []
+    def get_top_k(self, k: int, bm25_scores: dict[int, float]) -> list[list[str | int]]:
+        top_k: list[list[str | int]] = []
         for id in list(bm25_scores)[:k]:
             top_k.append(self.index["chunks"][id])
-            # print(f"score for {id} is {bm25_scores[id]}")
 
         return top_k
 

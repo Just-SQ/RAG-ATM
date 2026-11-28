@@ -1,9 +1,10 @@
 import ast
+from .models import MinimalSource
 
 
 class MdChunking:
     def __init__(self, max_chunk_size: int = 2000, min_chunk_size: int = 500) -> None:
-        self.chunks: dict[tuple[int, int, str], str] = {}
+        self.chunks: list[MinimalSource] = []
         self.max_chunk_size: int = max_chunk_size
         self.min_chunk_size: int = min_chunk_size
 
@@ -12,13 +13,18 @@ class MdChunking:
             file_content: str = f.read()
         buff: str = ""
         start: int = 0
-        chunks: dict[tuple[int, int, str], str] = self.chunks
+        chunks: list[MinimalSource] = self.chunks
         inside_fence: bool = False
 
         def flush():
             nonlocal buff, start, chunks
             if buff.strip():
-                chunks[(start, start + len(buff), path)] = buff
+                chunks.append(MinimalSource(
+                    file_path=path,
+                    first_character_index=start,
+                    last_character_index=start + len(buff),
+                    chunk=buff
+                ))
             start += len(buff)
             buff = ""
         
@@ -46,7 +52,7 @@ class MdChunking:
 
 class PyChunking:
     def __init__(self, max_chunk_size: int = 2000, min_chunk_size: int = 500) -> None:
-        self.chunks: dict[tuple[int, int, str], str] = {}
+        self.chunks: list[MinimalSource] = []
         self.max_chunk_size: int = max_chunk_size
         self.min_chunk_size: int = min_chunk_size
 
@@ -55,18 +61,23 @@ class PyChunking:
             file_content: str = f.read()
         buff: str = ""
         start: int = 0
-        chunks: dict[tuple[int, int, str], str] = self.chunks
+        chunks: list[MinimalSource] = self.chunks
 
-        def flush():
+        def flush() -> None:
             nonlocal buff, start, chunks
             if buff.strip():
-                chunks[(start, start + len(buff), path)] = buff
+                chunks.append(MinimalSource(
+                    file_path=path,
+                    first_character_index=start,
+                    last_character_index=start + len(buff),
+                    chunk=buff
+                ))
             start += len(buff)
             buff = ""
 
         tree = ast.parse(file_content)
         lines: list[str] = file_content.splitlines(True)
-        prev_end: int = 0
+        prev_end: int | None = 0
         for node in tree.body:
             buff += "".join(lines[prev_end: node.end_lineno])
             prev_end = node.end_lineno
