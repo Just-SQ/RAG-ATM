@@ -11,7 +11,8 @@ from .tokenizing import Tokenizer
 
 
 # Index: each chunk, the words it contain and how many time
-# Inverted Index: each word, which chunk contain it and how many time (it's better cause when we have the word we don't have to go through each chunk)
+# Inverted Index: each word, which chunk contain it and how many time 
+# (it's better cause when we have the word we don't have to go through each chunk)
 class InvertedIndex:
     def __init__(self, max_chunk_size: int) -> None:
         self.max_chunk_size: int = max_chunk_size
@@ -52,7 +53,9 @@ class InvertedIndex:
         id: int = 0
         chunks_tokens_len: int = 0
         for minimal_source in tqdm(chunks, "Indexing"):
-            chunk: str = minimal_source.chunk
+            chunk: str | None = minimal_source.chunk
+            if not chunk:  # just for basedpyright type checking, remove it later
+                return
             chunkID: list[str | int] = [
                 minimal_source.file_path,
                 minimal_source.first_character_index,

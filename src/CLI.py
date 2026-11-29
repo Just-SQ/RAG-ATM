@@ -2,7 +2,9 @@ from typing import Any
 import json
 from .indexing import InvertedIndex
 from .bm25 import Bm25
-
+from .models import MinimalSource, RagDataset, MinimalSearchResults, StudentSearchResults, UnansweredQuestion
+from tqdm import tqdm
+import os
 
 class Cli:
     def __init__(self) -> None:
@@ -13,6 +15,7 @@ class Cli:
         except FileNotFoundError:
             pass
         self.indexes: dict[str, Any] | None = indexes
+        self.is_search_cmd: bool = True  # so i can use search method in search_dataset without printing top_k
 
 
     def index(self, max_chunk_size: int) -> None:
@@ -21,13 +24,59 @@ class Cli:
         idx.save()
         print("Index [OK]")
 
-    def search(self, query: str, k: int) -> None:
+    def search(self, query: str, k: int) -> list[MinimalSource] | None:
         if not self.indexes:
             print("There is no indexing yet")
             print("Usage: uv run python -m src index -max_chunk_size <int>")
             return
         bm25_calculator = Bm25(self.indexes)
         scores: dict[int, float] = bm25_calculator.get_bm25_scores(query)
-        top_k: list[list[str | int]] = bm25_calculator.get_top_k(k, scores)
-        for answer in top_k:
-            print(f"{answer[0]} [{answer[1]}:{answer[2]}]")
+        top_k: list[MinimalSource] = bm25_calculator.get_top_k(k, scores)
+        if self.is_search_cmd:  # if i use search cmd i need to print this and not the object top_k
+            for answer in top_k:
+                print(f"{answer.file_path} [{answer.first_character_index}:{answer.last_character_index}]")
+        else:  # if i use in search_dataset i need that top_k list
+            return top_k
+
+    def search_dataset(self, dataset_path: str, k: int,save_directory: str) -> None:
+        try:
+            with open(dataset_path, "r") as f:
+                questions = json.load(f)
+        except Exception as e:
+            print(e)
+            return
+
+        self.is_search_cmd = False
+
+        unanswrd_qst: list[UnansweredQuestion] = [
+            UnansweredQuestion(**qst)
+            for qst in questions["rag_questions"]
+        ]
+        ragds = RagDataset(rag_questions=unanswrd_qst)
+
+        mini_search_res: list[MinimalSearchResults] = []
+        for qst in tqdm(ragds.rag_questions, "Creating top_k for each question"):
+            top_k: list[MinimalSource] | None = self.search(qst.question, k)
+            if not top_k:
+                return
+            mini_search_res.append(MinimalSearchResults(
+                question_id=qst.question_id,
+                question=qst.question,
+                retrieved_sources=top_k
+            ))
+
+        std_srch_res: StudentSearchResults = StudentSearchResults(
+            search_results=mini_search_res,
+            k=k
+        )
+
+        result: dict[str, Any] = std_srch_res.model_dump(exclude_none=True)
+
+        os.makedirs(save_directory, exist_ok=True)
+        file_name: str = dataset_path.split("/")[-1]
+        save_path: str = save_directory + "/" + file_name
+        with open(save_path, "w") as f:
+            json.dump(result, f, indent=2)
+
+        self.is_search_cmd = True
+            

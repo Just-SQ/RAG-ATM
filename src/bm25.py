@@ -1,4 +1,5 @@
 from typing import Any
+from .models import MinimalSource
 from .tokenizing import Tokenizer
 
 
@@ -33,10 +34,15 @@ class Bm25:
         )
         return bm25_scores
 
-    def get_top_k(self, k: int, bm25_scores: dict[int, float]) -> list[list[str | int]]:
-        top_k: list[list[str | int]] = []
+    def get_top_k(self, k: int, bm25_scores: dict[int, float]) -> list[MinimalSource]:
+        top_k: list[MinimalSource] = []
         for id in list(bm25_scores)[:k]:
-            top_k.append(self.index["chunks"][id])
+            chunk_id = self.index["chunks"][id]
+            top_k.append(MinimalSource(
+                file_path=chunk_id[0],
+                first_character_index=chunk_id[1],
+                last_character_index=chunk_id[2]
+            ))
 
         return top_k
 
