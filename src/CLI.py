@@ -2,9 +2,10 @@ from typing import Any
 import json
 from .indexing import InvertedIndex
 from .bm25 import Bm25
-from .models import MinimalSource, RagDataset, MinimalSearchResults, StudentSearchResults, UnansweredQuestion
+from .models import MinimalSource, RagDataset, MinimalSearchResults, StudentSearchResults, UnansweredQuestion, MinimalAnswer, StudentSearchResultsAndAnswer
 from tqdm import tqdm
 import os
+from .text_gen import TextGenerator
 
 class Cli:
     def __init__(self) -> None:
@@ -78,5 +79,50 @@ class Cli:
         with open(save_path, "w") as f:
             json.dump(result, f, indent=2)
 
+        print(f"StudentSearchResults saved at {save_path}")
         self.is_search_cmd = True
+
+    def answer(self, query: str, k: int) -> str | None:
+        self.is_search_cmd = False
+        top_k: list[MinimalSource] | None = self.search(query, k)
+        if not top_k:  # just for basedpyright type checking, remove it later
+            return
+        generator = TextGenerator(top_k, query)
+        answer = generator.generate()
+        self.is_search_cmd = True
+        return answer
             
+    def answer_dataset(self, student_search_results_path: str, save_directory: str):
+        with open(student_search_results_path) as f:
+            std_srch_res = StudentSearchResults.model_validate_json(f.read())
+
+        res: list[MinimalAnswer] = []
+        for srch_res in std_srch_res.search_results:
+            qst: str = srch_res.question
+            id: str = srch_res.question_id
+            top_k: list[MinimalSource] = srch_res.retrieved_sources
+            k: int = std_srch_res.k
+            answer: str | None = self.answer(qst, k)
+            if not answer:  # just for basedpyright type checking, remove it later
+                return
+            res.append(MinimalAnswer(
+                question_id=id,
+                question=qst,
+                retrieved_sources=top_k,
+                answer=answer
+            ))
+
+        std_srch_res_answr = StudentSearchResultsAndAnswer(
+            search_results=res,
+            k=std_srch_res.k
+        )
+
+        result: dict[str, Any] = std_srch_res_answr.model_dump(exclude_none=True)
+
+        os.makedirs(save_directory, exist_ok=True)
+        file_name: str = student_search_results_path.split("/")[-1]
+        save_path: str = save_directory + "/" + file_name
+        with open(save_path, "w") as f:
+            json.dump(result, f, indent=2)
+
+        print(f"StudentSearchResultsAndAnswer saved at {save_path}")
