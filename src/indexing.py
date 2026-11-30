@@ -14,8 +14,7 @@ from .tokenizing import Tokenizer
 # Inverted Index: each word, which chunk contain it and how many time 
 # (it's better cause when we have the word we don't have to go through each chunk)
 class InvertedIndex:
-    def __init__(self, max_chunk_size: int) -> None:
-        self.max_chunk_size: int = max_chunk_size
+    def __init__(self) -> None:
         self.tokenizer: Tokenizer = Tokenizer()
         self.index: dict[str, Any] = {}
 
@@ -29,22 +28,7 @@ class InvertedIndex:
                 files.append(path.as_posix())
         return sorted(files)
 
-    def chunk_data(self) -> list[MinimalSource]:
-        files_path: list[str] = self.collect_files()
-        py_strat: PyChunking = PyChunking(self.max_chunk_size)
-        md_strat: MdChunking = MdChunking(self.max_chunk_size)
-        for path in tqdm(files_path, "Chunking"):
-            if path.endswith(".py"):
-                strat = py_strat
-            else:
-                strat = md_strat
-            strat.chunking(path)
-
-        all_chunks: list[MinimalSource] = py_strat.chunks + md_strat.chunks
-        return all_chunks
-
-    def build(self) -> None:
-        chunks: list[MinimalSource] = self.chunk_data()
+    def build(self, chunks: list[MinimalSource]) -> None:
         self.index["chunks"] = []  # list of list[start, end, file_path] (position is chunk id)
         self.index["lengths"] = []  # list of chunk's number of token (position is chunk id) list[int]
         self.index["avgdl"] = 0  # average document length (sum of lengths for each chunk / total chunk)
@@ -85,5 +69,8 @@ class InvertedIndex:
             json.dump(self.index, f)
 
     def load(self) -> None:
-        with open("data/processed/index.json", "r") as f:
-            self.index = json.load(f)
+        try:
+            with open("data/processed/index.json", "r") as f:
+                self.index = json.load(f)
+        except FileNotFoundError:
+            raise ValueError("There is no indexing yet\nUsage: uv run python -m src index -max_chunk_size <int>")

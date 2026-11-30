@@ -1,12 +1,24 @@
 import fire
+from typing import Callable
 from .CLI import Cli
 
 
 def main() -> None:
     cli = Cli()
-    fire.Fire(cli)
+    commands: dict[str, Callable] = {
+        "index": cli.index,
+        "search": cli.search,
+        "search_dataset": cli.search_dataset,
+        "answer": cli.answer,
+        "answer_dataset": cli.answer_dataset
+    }
+
+    fire.Fire(commands)
 
 
 
 if __name__ == "__main__":
-    main()
+    try:
+        main()
+    except Exception as e:
+        print(e)

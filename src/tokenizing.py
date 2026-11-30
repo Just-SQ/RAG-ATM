@@ -1,4 +1,5 @@
 import re
+# from nltk.stem import PorterStemmer
 
 class Tokenizer:
     def __init__(self) -> None:
@@ -12,7 +13,7 @@ class Tokenizer:
     def tokenize(self, text: str) -> list[str]:
         words: list[str] = text.lower().split()
         tokens: list[str] = []
-        # stemmer = PorterStemmer() maybe later
+        # stemmer = PorterStemmer()
         for word in words:
             splited_word: list[str] = re.findall("[a-z0-9]+", word)
             for w in splited_word:

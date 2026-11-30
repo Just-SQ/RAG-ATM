@@ -1,63 +1,54 @@
 from typing import Any
 import json
-from .indexing import InvertedIndex
-from .bm25 import Bm25
-from .models import MinimalSource, RagDataset, MinimalSearchResults, StudentSearchResults, UnansweredQuestion, MinimalAnswer, StudentSearchResultsAndAnswer
 from tqdm import tqdm
 import os
+from .chunking import PyChunking, MdChunking
+from .indexing import InvertedIndex
+from .bm25 import Bm25
+from .models import MinimalSource, RagDataset, MinimalSearchResults, StudentSearchResults, MinimalAnswer, StudentSearchResultsAndAnswer
 from .text_gen import TextGenerator
 
 class Cli:
     def __init__(self) -> None:
-        indexes: dict[str, Any] | None = None
-        try:
-            with open("data/processed/index.json", "r") as f:
-                indexes = json.load(f)
-        except FileNotFoundError:
-            pass
-        self.indexes: dict[str, Any] | None = indexes
-        self.is_search_cmd: bool = True  # so i can use search method in search_dataset without printing top_k
-
+        self.idx = InvertedIndex()
 
     def index(self, max_chunk_size: int) -> None:
-        idx = InvertedIndex(max_chunk_size)
-        idx.build()
-        idx.save()
+        files_path: list[str] = self.idx.collect_files()
+        py_strat: PyChunking = PyChunking(max_chunk_size)
+        md_strat: MdChunking = MdChunking(max_chunk_size)
+
+        for path in tqdm(files_path, "Chunking"):
+            if path.endswith(".py"):
+                strat = py_strat
+            else:
+                strat = md_strat
+            strat.chunking(path)
+
+        all_chunks: list[MinimalSource] = py_strat.chunks + md_strat.chunks
+        self.idx.build(all_chunks)
+        self.idx.save()
         print("Index [OK]")
 
-    def search(self, query: str, k: int) -> list[MinimalSource] | None:
-        if not self.indexes:
-            print("There is no indexing yet")
-            print("Usage: uv run python -m src index -max_chunk_size <int>")
-            return
-        bm25_calculator = Bm25(self.indexes)
+    def search_top_k(self, query: str, k: int) -> list[MinimalSource]:
+        self.idx.load()
+        bm25_calculator = Bm25(self.idx.index)
         scores: dict[int, float] = bm25_calculator.get_bm25_scores(query)
         top_k: list[MinimalSource] = bm25_calculator.get_top_k(k, scores)
-        if self.is_search_cmd:  # if i use search cmd i need to print this and not the object top_k
-            for answer in top_k:
-                print(f"{answer.file_path} [{answer.first_character_index}:{answer.last_character_index}]")
-        else:  # if i use in search_dataset i need that top_k list
-            return top_k
+        return top_k
+
+    def search(self, query: str, k: int) -> None:
+        top_k = self.search_top_k(query, k)
+        for answer in top_k:
+            print(f"{answer.file_path} [{answer.first_character_index}:{answer.last_character_index}]")
 
     def search_dataset(self, dataset_path: str, k: int,save_directory: str) -> None:
-        try:
-            with open(dataset_path, "r") as f:
-                questions = json.load(f)
-        except Exception as e:
-            print(e)
-            return
 
-        self.is_search_cmd = False
-
-        unanswrd_qst: list[UnansweredQuestion] = [
-            UnansweredQuestion(**qst)
-            for qst in questions["rag_questions"]
-        ]
-        ragds = RagDataset(rag_questions=unanswrd_qst)
+        with open(dataset_path, "r") as f:
+            ragds = RagDataset.model_validate_json(f.read())
 
         mini_search_res: list[MinimalSearchResults] = []
         for qst in tqdm(ragds.rag_questions, "Creating top_k for each question"):
-            top_k: list[MinimalSource] | None = self.search(qst.question, k)
+            top_k: list[MinimalSource] = self.search_top_k(qst.question, k)
             if not top_k:
                 return
             mini_search_res.append(MinimalSearchResults(
@@ -80,16 +71,11 @@ class Cli:
             json.dump(result, f, indent=2)
 
         print(f"StudentSearchResults saved at {save_path}")
-        self.is_search_cmd = True
 
-    def answer(self, query: str, k: int) -> str | None:
-        self.is_search_cmd = False
-        top_k: list[MinimalSource] | None = self.search(query, k)
-        if not top_k:  # just for basedpyright type checking, remove it later
-            return
+    def answer(self, query: str, k: int) -> str:
+        top_k: list[MinimalSource] = self.search_top_k(query, k)
         generator = TextGenerator(top_k, query)
         answer = generator.generate()
-        self.is_search_cmd = True
         return answer
             
     def answer_dataset(self, student_search_results_path: str, save_directory: str):
@@ -102,9 +88,7 @@ class Cli:
             id: str = srch_res.question_id
             top_k: list[MinimalSource] = srch_res.retrieved_sources
             k: int = std_srch_res.k
-            answer: str | None = self.answer(qst, k)
-            if not answer:  # just for basedpyright type checking, remove it later
-                return
+            answer: str = self.answer(qst, k)
             res.append(MinimalAnswer(
                 question_id=id,
                 question=qst,
