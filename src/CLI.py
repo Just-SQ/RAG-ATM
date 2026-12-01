@@ -95,7 +95,7 @@ class Cli:
         answer = generator.generate(top_k, query)
         return answer
             
-    def answer_dataset(self, student_search_results_path: str, save_directory: str):
+    def answer_dataset(self, student_search_results_path: str, save_directory: str) -> None:
         with open(student_search_results_path) as f:
             std_srch_res = StudentSearchResults.model_validate_json(f.read())
 
@@ -118,7 +118,7 @@ class Cli:
             k=std_srch_res.k
         )
 
-        result: dict[str, Any] = std_srch_res_answr.model_dump(exclude_none=True)
+        result: dict[str, Any] = std_srch_res_answr.model_dump(exclude_defaults=True)
         save_path = self.save_result(result, student_search_results_path, save_directory)
 
         print(f"StudentSearchResultsAndAnswer saved at {save_path}")
