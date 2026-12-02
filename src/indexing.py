@@ -47,12 +47,12 @@ class InvertedIndex:
         
         for term, term_chunks in tqdm(self.index["terms"].items(), "Saving Idf for each Term"):
             df: int = len(term_chunks)
-            self.index["idf"][term] = math.log(1 + (len(chunks) - df + 0.5) / (df + 0.5))
+            self.index["idf"][term] = math.log(len(chunks) / df)
 
     def save(self) -> None:
         os.makedirs("data/processed", exist_ok=True)
         with open("data/processed/index.json", "w") as f:
-            json.dump(self.index, f)
+            json.dump(self.index, f, indent=2)
 
     def load(self) -> None:
         try:
