@@ -6,8 +6,16 @@ from pathlib import Path
 from .chunking import PyChunking, MdChunking
 from .indexing import InvertedIndex
 from .bm25 import Bm25
-from .models import MinimalSource, RagDataset, MinimalSearchResults, StudentSearchResults, MinimalAnswer, StudentSearchResultsAndAnswer
+from .models import (
+    MinimalSource,
+    RagDataset,
+    MinimalSearchResults,
+    StudentSearchResults,
+    MinimalAnswer,
+    StudentSearchResultsAndAnswer,
+)
 from .text_gen import TextGenerator
+
 
 class Cli:
     def __init__(self) -> None:
@@ -30,7 +38,7 @@ class Cli:
 
         for path in tqdm(files_path, "Chunking"):
             if path.endswith(".py"):
-                strat = py_strat
+                strat: PyChunking | MdChunking = py_strat
             else:
                 strat = md_strat
             strat.chunking(path)
@@ -40,7 +48,9 @@ class Cli:
         self.idx.save()
         print("Index [OK]")
 
-    def search_top_k(self, query: str, k: int, bm25_calculator: Bm25) -> list[MinimalSource]:
+    def search_top_k(
+        self, query: str, k: int, bm25_calculator: Bm25
+    ) -> list[MinimalSource]:
         scores: dict[int, float] = bm25_calculator.get_bm25_scores(query)
         top_k: list[MinimalSource] = bm25_calculator.get_top_k(k, scores)
         return top_k
@@ -48,11 +58,19 @@ class Cli:
     def search(self, query: str, k: int) -> None:
         self.idx.load()
         bm25_calculator = Bm25(self.idx.index)
-        top_k = self.search_top_k(query, k, bm25_calculator)
+        top_k: list[MinimalSource] = self.search_top_k(
+            query, k, bm25_calculator
+        )
         for answer in top_k:
-            print(f"{answer.file_path} [{answer.first_character_index}:{answer.last_character_index}]")
+            print(
+                f"{answer.file_path} "
+                f"[{answer.first_character_index}"
+                f":{answer.last_character_index}]"
+            )
 
-    def save_result(self, result: dict[str, Any], dataset_path: str, save_directory: str) -> str:
+    def save_result(
+        self, result: dict[str, Any], dataset_path: str, save_directory: str
+    ) -> str:
         os.makedirs(save_directory, exist_ok=True)
         file_name: str = dataset_path.split("/")[-1]
         save_path: str = save_directory + "/" + file_name
@@ -60,7 +78,9 @@ class Cli:
             json.dump(result, f, indent=2)
         return save_path
 
-    def search_dataset(self, dataset_path: str, k: int, save_directory: str) -> None:
+    def search_dataset(
+        self, dataset_path: str, k: int, save_directory: str
+    ) -> None:
         self.idx.load()
         bm25_calculator = Bm25(self.idx.index)
 
@@ -68,34 +88,41 @@ class Cli:
             ragds = RagDataset.model_validate_json(f.read())
 
         mini_search_res: list[MinimalSearchResults] = []
-        for qst in tqdm(ragds.rag_questions, "Creating top_k for each question"):
-            top_k: list[MinimalSource] = self.search_top_k(qst.question, k, bm25_calculator)
+        for qst in tqdm(ragds.rag_questions, "Top_k for each question"):
+            top_k: list[MinimalSource] = self.search_top_k(
+                qst.question, k, bm25_calculator
+            )
 
-            mini_search_res.append(MinimalSearchResults(
-                question_id=qst.question_id,
-                question=qst.question,
-                retrieved_sources=top_k
-            ))
+            mini_search_res.append(
+                MinimalSearchResults(
+                    question_id=qst.question_id,
+                    question=qst.question,
+                    retrieved_sources=top_k,
+                )
+            )
 
         std_srch_res: StudentSearchResults = StudentSearchResults(
-            search_results=mini_search_res,
-            k=k
+            search_results=mini_search_res, k=k
         )
 
         result: dict[str, Any] = std_srch_res.model_dump(exclude_defaults=True)
-        save_path = self.save_result(result, dataset_path, save_directory)
+        save_path: str = self.save_result(result, dataset_path, save_directory)
 
         print(f"StudentSearchResults saved at {save_path}")
 
     def answer(self, query: str, k: int) -> str:
         self.idx.load()
         bm25_calculator = Bm25(self.idx.index)
-        top_k: list[MinimalSource] = self.search_top_k(query, k, bm25_calculator)
+        top_k: list[MinimalSource] = self.search_top_k(
+            query, k, bm25_calculator
+        )
         generator = TextGenerator()
-        answer = generator.generate(top_k, query)
+        answer: str = generator.generate(top_k, query)
         return answer
-            
-    def answer_dataset(self, student_search_results_path: str, save_directory: str) -> None:
+
+    def answer_dataset(
+        self, student_search_results_path: str, save_directory: str
+    ) -> None:
         with open(student_search_results_path) as f:
             std_srch_res = StudentSearchResults.model_validate_json(f.read())
 
@@ -106,19 +133,24 @@ class Cli:
             id: str = srch_res.question_id
             top_k: list[MinimalSource] = srch_res.retrieved_sources
             answer: str = generator.generate(top_k, qst)
-            res.append(MinimalAnswer(
-                question_id=id,
-                question=qst,
-                retrieved_sources=top_k,
-                answer=answer
-            ))
+            res.append(
+                MinimalAnswer(
+                    question_id=id,
+                    question=qst,
+                    retrieved_sources=top_k,
+                    answer=answer
+                )
+            )
 
         std_srch_res_answr = StudentSearchResultsAndAnswer(
-            search_results=res,
-            k=std_srch_res.k
+            search_results=res, k=std_srch_res.k
         )
 
-        result: dict[str, Any] = std_srch_res_answr.model_dump(exclude_defaults=True)
-        save_path = self.save_result(result, student_search_results_path, save_directory)
+        result: dict[str, Any] = std_srch_res_answr.model_dump(
+            exclude_defaults=True
+        )
+        save_path: str = self.save_result(
+            result, student_search_results_path, save_directory
+        )
 
         print(f"StudentSearchResultsAndAnswer saved at {save_path}")

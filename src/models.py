@@ -6,7 +6,7 @@ class MinimalSource(BaseModel):
     file_path: str
     first_character_index: int
     last_character_index: int
-    chunk: str = ""  # i need it in InvertedIndex build method for tokenizing the chunk
+    chunk: str = ""  # i need it in InvertedIndex build method
 
 
 class UnansweredQuestion(BaseModel):

@@ -13,4 +13,6 @@ data/processed
 /StudentAnswers
 /.vscode
 data/output
+.ruff_cache
+.mypy_cache
 # moulinette

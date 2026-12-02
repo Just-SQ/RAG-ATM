@@ -1,6 +1,7 @@
 import re
 from nltk.stem import PorterStemmer
 
+
 class Tokenizer:
     def __init__(self) -> None:
         self.stopwords: set[str] = self.load_stopwords()

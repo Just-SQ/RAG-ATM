@@ -9,19 +9,24 @@ from .tokenizing import Tokenizer
 
 
 # Index: each chunk, the words it contain and how many time
-# Inverted Index: each word, which chunk contain it and how many time 
-# (it's better cause when we have the word we don't have to go through each chunk)
+# Inverted Index: each word, which chunk contain it and how many time
+# it's better cause if we have the word we don't have to go through each chunk
 class InvertedIndex:
     def __init__(self) -> None:
         self.tokenizer: Tokenizer = Tokenizer()
         self.index: dict[str, Any] = {}
 
     def build(self, chunks: list[MinimalSource]) -> None:
-        self.index["chunks"] = []  # list of list[start, end, file_path] (position is chunk id)
-        self.index["lengths"] = []  # list of chunk's number of token (position is chunk id) list[int]
-        self.index["avgdl"] = 0  # average document length (sum of lengths for each chunk / total chunk)
-        self.index["terms"] = {}  # {term: [[chunk id, tf], [chunk id, tf]...]}
-        self.index["idf"] = {}  # {term: idf}
+        # list of list[start, end, file_path] (position is chunk id)
+        self.index["chunks"] = []
+        # list of chunk's number of token (position is chunk id) list[int]
+        self.index["lengths"] = []
+        # average document length (sum of lengths for each chunk / total chunk)
+        self.index["avgdl"] = 0
+        # {term: [[chunk id, tf], [chunk id, tf]...]}
+        self.index["terms"] = {}
+        # {term: idf}
+        self.index["idf"] = {}
         id: int = 0
         chunks_tokens_len: int = 0
         for minimal_source in tqdm(chunks, "Indexing"):
@@ -29,7 +34,7 @@ class InvertedIndex:
             chunkID: list[str | int] = [
                 minimal_source.file_path,
                 minimal_source.first_character_index,
-                minimal_source.last_character_index
+                minimal_source.last_character_index,
             ]
             terms: list[str] = self.tokenizer.tokenize(chunk)
             self.index["chunks"].append(chunkID)
@@ -44,8 +49,10 @@ class InvertedIndex:
             id += 1
 
         self.index["avgdl"] = chunks_tokens_len / len(chunks)
-        
-        for term, term_chunks in tqdm(self.index["terms"].items(), "Saving Idf for each Term"):
+
+        for term, term_chunks in tqdm(
+            self.index["terms"].items(), "Saving Idf for each Term"
+        ):
             df: int = len(term_chunks)
             self.index["idf"][term] = math.log(len(chunks) / df)
 
@@ -59,4 +66,7 @@ class InvertedIndex:
             with open("data/processed/index.json", "r") as f:
                 self.index = json.load(f)
         except FileNotFoundError:
-            raise ValueError("There is no indexing yet\nUsage: uv run python -m src index -max_chunk_size <int>")
+            raise ValueError(
+                "There is no indexing yet\n"
+                "Usage: uv run python -m src index -max_chunk_size <int>"
+            )

@@ -8,42 +8,50 @@ class Bm25:
         self.index: dict[str, Any] = index
         self.tokenizer: Tokenizer = Tokenizer()
 
-    def get_scores(self, term: str, k1: float , b: float) -> dict[int, float]:
+    def get_scores(self, term: str, k1: float, b: float) -> dict[int, float]:
         all_tf: float = 0
         scores: dict[int, float] = {}  # {chunk id: bm25 for just one term}
         for id, tf in self.index["terms"][term]:
-            all_tf = tf / (tf + k1 * (1 - b + b * self.index["lengths"][id] / self.index["avgdl"]))
+            all_tf = tf / (
+                tf + k1 * (
+                    1 - b + b * self.index["lengths"][id] / self.index["avgdl"]
+                )
+            )
             scores[id] = all_tf * self.index["idf"][term]
 
         return scores
 
-    def get_bm25_scores(self, query: str, k1: float = 1.2, b: float = 0.75) -> dict[int, float]:
+    def get_bm25_scores(
+        self, query: str, k1: float = 1.2, b: float = 0.75
+    ) -> dict[int, float]:
         terms: list[str] = self.tokenizer.tokenize(query)
-        bm25_scores: dict[int, float] = {}  # {chunk id: bm25 score for all the query}
+        all_scores: dict[int, float] = {}  # {chunk id: bm25 for all the query}
         for term in terms:
             if term not in self.index["terms"]:
                 continue
             scores: dict[int, float] = self.get_scores(term, k1, b)
             for id, score in scores.items():
-                if id not in bm25_scores:
-                    bm25_scores[id] = 0
-                bm25_scores[id] += score
+                if id not in all_scores:
+                    all_scores[id] = 0
+                all_scores[id] += score
 
-        bm25_scores = dict(
-            sorted(bm25_scores.items(), key=lambda item: item[1], reverse=True)
+        all_scores = dict(
+            sorted(all_scores.items(), key=lambda item: item[1], reverse=True)
         )
-        return bm25_scores
+        return all_scores
 
-    def get_top_k(self, k: int, bm25_scores: dict[int, float]) -> list[MinimalSource]:
+    def get_top_k(
+        self, k: int, bm25_scores: dict[int, float]
+    ) -> list[MinimalSource]:
         top_k: list[MinimalSource] = []
         for id in list(bm25_scores)[:k]:
             chunk_id = self.index["chunks"][id]
-            top_k.append(MinimalSource(
-                file_path=chunk_id[0],
-                first_character_index=chunk_id[1],
-                last_character_index=chunk_id[2]
-            ))
+            top_k.append(
+                MinimalSource(
+                    file_path=chunk_id[0],
+                    first_character_index=chunk_id[1],
+                    last_character_index=chunk_id[2],
+                )
+            )
 
         return top_k
-
-

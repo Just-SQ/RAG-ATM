@@ -6,8 +6,10 @@ from .models import MinimalSource
 class Chunking(ABC):
     def __init__(self, max_chunk_size: int = 2000) -> None:
         self.chunks: list[MinimalSource] = []
-        if max_chunk_size > 2000 :
-            raise ValueError("max_chunk_size must be valid positive integer and less than 2000")
+        if max_chunk_size > 2000:
+            raise ValueError(
+                "max_chunk_size must be a positive integer and less than 2000"
+            )
         self.max_chunk_size: int = max_chunk_size
 
     def load_content(self, path: str) -> str:
@@ -15,14 +17,16 @@ class Chunking(ABC):
             file_content: str = f.read()
         return file_content
 
-    def add_chunk(self, buff: str, start: int, path: str):
+    def add_chunk(self, buff: str, start: int, path: str) -> None:
         if buff.strip():
-            self.chunks.append(MinimalSource(
-                file_path=path,
-                first_character_index=start,
-                last_character_index=start + len(buff),
-                chunk=buff
-            ))
+            self.chunks.append(
+                MinimalSource(
+                    file_path=path,
+                    first_character_index=start,
+                    last_character_index=start + len(buff),
+                    chunk=buff,
+                )
+            )
 
     @abstractmethod
     def chunking(self, path: str) -> None:
@@ -37,9 +41,10 @@ class MdChunking(Chunking):
         buff: str = self.load_content(path)
         start: int = 0
         while start < len(buff):
-            chunk: str = buff[start:start + self.max_chunk_size]
+            chunk: str = buff[start: start + self.max_chunk_size]
             self.add_chunk(chunk, start, path)
             start += len(chunk)
+
 
 class PyChunking(Chunking):
     def __init__(self, max_chunk_size: int = 2000) -> None:
@@ -56,7 +61,9 @@ class PyChunking(Chunking):
         for node in tree.body:
             buff += "".join(lines[prev_end: node.end_lineno])
             prev_end = node.end_lineno
-            if isinstance(node, (ast.FunctionDef, ast.AsyncFunctionDef, ast.ClassDef)):
+            if isinstance(
+                node, (ast.FunctionDef, ast.AsyncFunctionDef, ast.ClassDef)
+            ):
                 if len(buff) <= self.max_chunk_size:
                     self.add_chunk(buff, start, path)
                     start += len(buff)
@@ -64,10 +71,10 @@ class PyChunking(Chunking):
 
             while len(buff) > self.max_chunk_size:
                 rest: str = buff[self.max_chunk_size:]
-                buff = buff[:self.max_chunk_size]
+                buff = buff[: self.max_chunk_size]
                 self.add_chunk(buff, start, path)
                 start += len(buff)
                 buff = rest
 
-        buff += "".join(lines[prev_end:]) # trailing comments case
+        buff += "".join(lines[prev_end:])  # trailing comments case
         self.add_chunk(buff, start, path)

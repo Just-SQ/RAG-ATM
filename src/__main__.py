@@ -10,11 +10,10 @@ def main() -> None:
         "search": cli.search,
         "search_dataset": cli.search_dataset,
         "answer": cli.answer,
-        "answer_dataset": cli.answer_dataset
+        "answer_dataset": cli.answer_dataset,
     }
 
     fire.Fire(commands)
-
 
 
 if __name__ == "__main__":
