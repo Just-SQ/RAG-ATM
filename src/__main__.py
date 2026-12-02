@@ -11,6 +11,7 @@ def main() -> None:
         "search_dataset": cli.search_dataset,
         "answer": cli.answer,
         "answer_dataset": cli.answer_dataset,
+        "evaluate": cli.evaluate
     }
 
     fire.Fire(commands)

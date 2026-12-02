@@ -15,6 +15,7 @@ from .models import (
     StudentSearchResultsAndAnswer,
 )
 from .text_gen import TextGenerator
+from .evaluation import Evaluation
 
 
 class Cli:
@@ -154,3 +155,16 @@ class Cli:
         )
 
         print(f"StudentSearchResultsAndAnswer saved at {save_path}")
+
+    def evaluate(
+        self, student_search_results_path: str, dataset_path: str
+    ) -> None:
+        eval = Evaluation()
+        recall_dict: dict[str, float] = eval.get_recall(
+            student_search_results_path, dataset_path
+        )
+
+        print("Evaluation Results")
+        print("===================================")
+        for key, value in recall_dict.items():
+            print(f"{key}: {value: .3f} ({value * 100: .1f}%)")
