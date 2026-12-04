@@ -32,7 +32,7 @@ class Cli:
                 files.append(path.as_posix())
         return sorted(files)
 
-    def index(self, max_chunk_size: int) -> None:
+    def index(self, max_chunk_size: int = 2000) -> None:
         files_path: list[str] = self.collect_files()
         py_strat: PyChunking = PyChunking(max_chunk_size)
         md_strat: MdChunking = MdChunking(max_chunk_size)
@@ -80,7 +80,10 @@ class Cli:
         return save_path
 
     def search_dataset(
-        self, dataset_path: str, k: int = 10, save_directory: str = "answers"
+        self,
+        dataset_path: str,
+        k: int = 10,
+        save_directory: str = "data/output/search_results"
     ) -> None:
         self.idx.load()
         bm25_calculator = Bm25(self.idx.index)
@@ -125,11 +128,11 @@ class Cli:
         self, student_search_results_path: str, save_directory: str
     ) -> None:
         with open(student_search_results_path) as f:
-            std_srch_res = StudentSearchResults.model_validate_json(f.read())
+            std_res = StudentSearchResults.model_validate_json(f.read())
 
         res: list[MinimalAnswer] = []
         generator = TextGenerator()
-        for srch_res in std_srch_res.search_results:
+        for srch_res in tqdm(std_res.search_results, "generating answers"):
             qst: str = srch_res.question
             id: str = srch_res.question_id
             top_k: list[MinimalSource] = srch_res.retrieved_sources
@@ -144,7 +147,7 @@ class Cli:
             )
 
         std_srch_res_answr = StudentSearchResultsAndAnswer(
-            search_results=res, k=std_srch_res.k
+            search_results=res, k=std_res.k
         )
 
         result: dict[str, Any] = std_srch_res_answr.model_dump(
