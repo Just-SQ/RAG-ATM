@@ -56,7 +56,7 @@ class Cli:
         top_k: list[MinimalSource] = bm25_calculator.get_top_k(k, scores)
         return top_k
 
-    def search(self, query: str, k: int) -> None:
+    def search(self, query: str, k: int = 10) -> None:
         self.idx.load()
         bm25_calculator = Bm25(self.idx.index)
         top_k: list[MinimalSource] = self.search_top_k(
@@ -80,7 +80,7 @@ class Cli:
         return save_path
 
     def search_dataset(
-        self, dataset_path: str, k: int, save_directory: str
+        self, dataset_path: str, k: int = 10, save_directory: str = "answers"
     ) -> None:
         self.idx.load()
         bm25_calculator = Bm25(self.idx.index)
@@ -111,7 +111,7 @@ class Cli:
 
         print(f"StudentSearchResults saved at {save_path}")
 
-    def answer(self, query: str, k: int) -> str:
+    def answer(self, query: str, k: int = 10) -> str:
         self.idx.load()
         bm25_calculator = Bm25(self.idx.index)
         top_k: list[MinimalSource] = self.search_top_k(

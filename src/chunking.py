@@ -6,7 +6,7 @@ from .models import MinimalSource
 class Chunking(ABC):
     def __init__(self, max_chunk_size: int = 2000) -> None:
         self.chunks: list[MinimalSource] = []
-        if max_chunk_size > 2000:
+        if not 0 < max_chunk_size < 2000:
             raise ValueError(
                 "max_chunk_size must be a positive integer and less than 2000"
             )

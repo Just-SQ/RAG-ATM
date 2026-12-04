@@ -24,7 +24,7 @@ class TextGenerator:
 
     def generate(self, top_k: list[MinimalSource], query: str) -> str:
         sys_msg: str = (
-            "You are an assistant that answers questions about"
+            "You are an assistant that answers questions about "
             "the vLLM codebase and documentation.\n"
             "Use only the context provided by the user. "
             "Do not use outside knowledge."

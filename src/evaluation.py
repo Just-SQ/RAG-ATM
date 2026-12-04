@@ -13,7 +13,7 @@ class Evaluation:
             with open(student_path) as f:
                 student = StudentSearchResults.model_validate_json(f.read())
         except ValidationError:
-            ValueError("Student Data is valid: False")
+            raise ValueError("Student Data is valid: False")
         with open(answer_path) as f:
             # answers = StudentSearchResults.model_validate_json(f.read())
             answers: dict[str, Any] = json.load(f)

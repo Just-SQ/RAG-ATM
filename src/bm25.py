@@ -43,6 +43,9 @@ class Bm25:
     def get_top_k(
         self, k: int, bm25_scores: dict[int, float]
     ) -> list[MinimalSource]:
+        if k <= 0:
+            raise ValueError("k must be a positive integer")
+
         top_k: list[MinimalSource] = []
         for id in list(bm25_scores)[:k]:
             chunk_id = self.index["chunks"][id]
