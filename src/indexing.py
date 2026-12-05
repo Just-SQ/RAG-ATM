@@ -68,5 +68,5 @@ class InvertedIndex:
         except FileNotFoundError:
             raise ValueError(
                 "There is no indexing yet\n"
-                "Usage: uv run python -m src index -max_chunk_size <int>"
+                "Usage: uv run python -m src index --max_chunk_size <int>"
             )

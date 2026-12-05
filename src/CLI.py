@@ -47,7 +47,7 @@ class Cli:
         all_chunks: list[MinimalSource] = py_strat.chunks + md_strat.chunks
         self.idx.build(all_chunks)
         self.idx.save()
-        print("Index [OK]")
+        print("Ingestion complete! Indices saved under data/processed/")
 
     def search_top_k(
         self, query: str, k: int, bm25_calculator: Bm25
@@ -68,6 +68,8 @@ class Cli:
                 f"[{answer.first_character_index}"
                 f":{answer.last_character_index}]"
             )
+        if not top_k:
+            print("No results found")
 
     def save_result(
         self, result: dict[str, Any], dataset_path: str, save_directory: str

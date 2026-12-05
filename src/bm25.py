@@ -48,12 +48,12 @@ class Bm25:
 
         top_k: list[MinimalSource] = []
         for id in list(bm25_scores)[:k]:
-            chunk_id = self.index["chunks"][id]
+            chunk_src = self.index["chunks"][id]
             top_k.append(
                 MinimalSource(
-                    file_path=chunk_id[0],
-                    first_character_index=chunk_id[1],
-                    last_character_index=chunk_id[2],
+                    file_path=chunk_src[0],
+                    first_character_index=chunk_src[1],
+                    last_character_index=chunk_src[2],
                 )
             )
 

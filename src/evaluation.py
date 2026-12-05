@@ -35,7 +35,7 @@ class Evaluation:
                         "total number of questions with student sources: "
                         f"{std_qst_nbr}")
         if std_qst_nbr != real_qst_nbr:
-            ValueError(qst_nbr)
+            raise ValueError(qst_nbr)
 
         print("Student Data is valid: True")
         print(qst_nbr)

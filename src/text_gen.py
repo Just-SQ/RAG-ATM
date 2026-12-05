@@ -13,26 +13,35 @@ class TextGenerator:
         return content[start:end]
 
     def get_usr_msg(self, top_k: list[MinimalSource], query: str) -> str:
-        user_msg: str = f"Question: {query}\nContext:\n"
+        user_msg: str = "Context:\n"
         for i, minisrc in enumerate(top_k, 1):
             start: int = minisrc.first_character_index
             end: int = minisrc.last_character_index
             path: str = minisrc.file_path
             content: str = self.load_content(start, end, path)
             user_msg += f"Text [{i}] in path {path}:\n{content}\n\n"
+        user_msg += f"Question: {query}\n"
         return user_msg
 
     def generate(self, top_k: list[MinimalSource], query: str) -> str:
+        if not top_k:
+            return "There is no sources"
         sys_msg: str = (
-            "You are an assistant that answers questions about "
-            "the vLLM codebase and documentation.\n"
-            "Use only the context provided by the user. "
-            "Do not use outside knowledge."
-            "\nIf the context does not contain the answer, "
-            "reply by this exact sentence and don't add anything to it: "
-            '"I don\'t know based on the provided context."\n'
-            "Answer in 1 to 4 sentences. Keep function, class, file "
-            "and parameter names exactly as written in the context."
+            "You are an assistant that answers questions about the vLLM "
+            "codebase and documentation.\n"
+            "Rules:\n"
+            "1. Use only the information in the provided context. "
+            "Do not use outside knowledge.\n"
+            "2. Write a self-contained answer: restate the subject of the "
+            "question in your first sentence, so the answer is clear "
+            "without reading the question.\n"
+            "3. Cite your sources: name the file path of every context "
+            "text you use, for example (source: docs/serving/env_vars.md).\n"
+            "4. Answer only what is asked, in 2 to 5 sentences. Keep "
+            "function, class, file and parameter names exactly as written "
+            "in the context.\n"
+            "5. If the context does not contain the answer, reply exactly: "
+            "\"I don't know based on the provided context.\""
         )
         usr_msg: str = self.get_usr_msg(top_k, query)
         messages: list[dict[str, str]] = [

@@ -24,7 +24,7 @@ class Chunking(ABC):
                     file_path=path,
                     first_character_index=start,
                     last_character_index=start + len(buff),
-                    chunk=buff,
+                    chunk=buff + f" {path}",
                 )
             )
 
@@ -41,6 +41,8 @@ class MdChunking(Chunking):
         buff: str = self.load_content(path)
         start: int = 0
         while start < len(buff):
+            if start > self.max_chunk_size * 0.05:
+                start -= int(self.max_chunk_size * 0.05)
             chunk: str = buff[start: start + self.max_chunk_size]
             self.add_chunk(chunk, start, path)
             start += len(chunk)
