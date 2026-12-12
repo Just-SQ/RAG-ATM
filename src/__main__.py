@@ -1,6 +1,6 @@
 import fire
 from typing import Callable
-from .CLI import Cli
+from .cli import Cli
 
 
 def main() -> None:

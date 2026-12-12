@@ -1,4 +1,3 @@
-import ast
 from abc import ABC, abstractmethod
 from .models import MinimalSource
 
@@ -24,7 +23,7 @@ class Chunking(ABC):
                     file_path=path,
                     first_character_index=start,
                     last_character_index=start + len(buff),
-                    chunk=buff + f" {path}",
+                    chunk=buff
                 )
             )
 
@@ -38,45 +37,37 @@ class MdChunking(Chunking):
         super().__init__(max_chunk_size)
 
     def chunking(self, path: str) -> None:
-        buff: str = self.load_content(path)
+        file_content: str = self.load_content(path)
         start: int = 0
-        while start < len(buff):
-            if start > self.max_chunk_size * 0.05:
-                start -= int(self.max_chunk_size * 0.05)
-            chunk: str = buff[start: start + self.max_chunk_size]
-            self.add_chunk(chunk, start, path)
-            start += len(chunk)
+        content_length: int = len(file_content)
+        overlap: int = int(self.max_chunk_size * 0.2)
+
+        while start < content_length:
+            if start > overlap:
+                start -= overlap
+            buff: str = file_content[start: start + self.max_chunk_size]
+            self.add_chunk(buff, start, path)
+            start += len(buff)
 
 
 class PyChunking(Chunking):
     def __init__(self, max_chunk_size: int = 2000) -> None:
         super().__init__(max_chunk_size)
 
+    # Not Finished Yet MATNSAAACH
     def chunking(self, path: str) -> None:
         file_content: str = self.load_content(path)
         buff: str = ""
         start: int = 0
 
-        tree = ast.parse(file_content)
         lines: list[str] = file_content.splitlines(True)
-        prev_end: int | None = 0
-        for node in tree.body:
-            buff += "".join(lines[prev_end: node.end_lineno])
-            prev_end = node.end_lineno
-            if isinstance(
-                node, (ast.FunctionDef, ast.AsyncFunctionDef, ast.ClassDef)
-            ):
-                if len(buff) <= self.max_chunk_size:
-                    self.add_chunk(buff, start, path)
-                    start += len(buff)
-                    buff = ""
-
-            while len(buff) > self.max_chunk_size:
-                rest: str = buff[self.max_chunk_size:]
-                buff = buff[: self.max_chunk_size]
+        for line in lines:
+            if len(buff) > self.max_chunk_size:
+                ...
+            elif len(buff + line) > self.max_chunk_size:
                 self.add_chunk(buff, start, path)
                 start += len(buff)
-                buff = rest
+                buff = ""
+            buff += line
 
-        buff += "".join(lines[prev_end:])  # trailing comments case
         self.add_chunk(buff, start, path)

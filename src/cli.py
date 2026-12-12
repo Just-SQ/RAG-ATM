@@ -2,7 +2,6 @@ from typing import Any
 import json
 from tqdm import tqdm
 import os
-from pathlib import Path
 from .chunking import PyChunking, MdChunking
 from .indexing import InvertedIndex
 from .bm25 import Bm25
@@ -14,7 +13,7 @@ from .models import (
     MinimalAnswer,
     StudentSearchResultsAndAnswer,
 )
-from .text_gen import TextGenerator
+from .generation import TextGenerator
 from .evaluation import Evaluation
 
 
@@ -23,14 +22,17 @@ class Cli:
         self.idx = InvertedIndex()
 
     def collect_files(self, root: str = "data/raw") -> list[str]:
-        """Return the sorted paths of all indexable files under root."""
-        files: list[str] = []
-        EXTENSIONS: set[str] = {".py", ".md", ".txt"}
-        for path in Path(root).rglob("*"):
-            hidden: bool = any(part.startswith(".") for part in path.parts)
-            if path.is_file() and path.suffix in EXTENSIONS and not hidden:
-                files.append(path.as_posix())
-        return sorted(files)
+
+        paths = []
+
+        for dir, subdirs, files in os.walk(root):
+            subdirs[:] = [d for d in subdirs if not d.startswith(".")]
+            files = [f for f in files if not f.startswith(".")]
+            if files:
+                for file in files:
+                    if file.endswith((".py", ".txt", "md")):
+                        paths.append(os.path.join(dir, file))
+        return paths
 
     def index(self, max_chunk_size: int = 2000) -> None:
         files_path: list[str] = self.collect_files()

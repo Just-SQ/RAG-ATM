@@ -18,7 +18,4 @@ lint:
 	uv run mypy $(SRC) --warn-return-any --warn-unused-ignores \
 		--ignore-missing-imports --disallow-untyped-defs --check-untyped-defs
 
-format:
-	uv run ruff format $(SRC)
-
-.PHONY: install run debug clean lint lint-strict format
+.PHONY: install run debug clean lint lint-strict

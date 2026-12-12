@@ -54,7 +54,9 @@ class InvertedIndex:
             self.index["terms"].items(), "Saving Idf for each Term"
         ):
             df: int = len(term_chunks)
-            self.index["idf"][term] = math.log(len(chunks) / df)
+            self.index["idf"][term] = math.log(
+                (len(chunks) - df + 0.5) / (df + 0.5) + 1
+            )
 
     def save(self) -> None:
         os.makedirs("data/processed", exist_ok=True)

@@ -8,7 +8,7 @@ class Tokenizer:
         self.stemmer = PorterStemmer()
 
     def load_stopwords(self) -> set[str]:
-        with open("src/stopwords.txt") as f:
+        with open("stopwords.txt") as f:
             stopwords: set[str] = set(f.read().splitlines())
         return stopwords
 
