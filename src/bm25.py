@@ -12,7 +12,7 @@ class Bm25:
         all_tf: float = 0
         scores: dict[int, float] = {}  # {chunk id: bm25 for just one term}
         for id, tf in self.index["terms"][term]:
-            all_tf = tf / (
+            all_tf = tf * (k1 + 1) / (
                 tf + k1 * (
                     1 - b + b * self.index["lengths"][id] / self.index["avgdl"]
                 )
