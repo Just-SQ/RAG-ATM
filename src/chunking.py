@@ -5,9 +5,9 @@ from .models import MinimalSource
 class Chunking(ABC):
     def __init__(self, max_chunk_size: int = 2000) -> None:
         self.chunks: list[MinimalSource] = []
-        if not 0 < max_chunk_size <= 2000:
+        if not 200 <= max_chunk_size <= 2000:
             raise ValueError(
-                "max_chunk_size must be a positive integer and less than 2000"
+                "max_chunk_size must be between 200 and 2000"
             )
         self.max_chunk_size: int = max_chunk_size
 
@@ -47,14 +47,26 @@ class MdChunking(Chunking):
                 start -= overlap
             buff: str = file_content[start: start + self.max_chunk_size]
             self.add_chunk(buff, start, path)
-            start += len(buff)
+            start += len(buff)  # - overlap why not
 
 
 class PyChunking(Chunking):
     def __init__(self, max_chunk_size: int = 2000) -> None:
         super().__init__(max_chunk_size)
 
-    # Not Finished Yet MATNSAAACH
+    def chunk_line(
+        self, line: str,start: int, path: str
+    ) -> int:
+        while len(line):
+            cut: int = max(
+                (i for i, char in enumerate(line[:self.max_chunk_size]) if char.isspace())
+            )
+            buff: str = line[:cut + 1]
+            self.add_chunk(buff, start, path)
+            start += len(buff)
+            line = line[cut + 1:]
+        return start
+
     def chunking(self, path: str) -> None:
         file_content: str = self.load_content(path)
         buff: str = ""
@@ -62,12 +74,18 @@ class PyChunking(Chunking):
 
         lines: list[str] = file_content.splitlines(True)
         for line in lines:
-            if len(buff) > self.max_chunk_size:
-                ...
+            if len(line) > self.max_chunk_size:
+                if buff:
+                    self.add_chunk(buff, start, path)
+                    start += len(buff)
+                    buff = ""
+                start = self.chunk_line(line, start, path)
+                continue
             elif len(buff + line) > self.max_chunk_size:
                 self.add_chunk(buff, start, path)
                 start += len(buff)
                 buff = ""
             buff += line
 
-        self.add_chunk(buff, start, path)
+        if buff:
+            self.add_chunk(buff, start, path)
