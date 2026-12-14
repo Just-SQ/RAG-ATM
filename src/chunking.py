@@ -74,18 +74,14 @@ class PyChunking(Chunking):
 
         lines: list[str] = file_content.splitlines(True)
         for line in lines:
-            if len(line) > self.max_chunk_size:
-                if buff:
-                    self.add_chunk(buff, start, path)
-                    start += len(buff)
-                    buff = ""
-                start = self.chunk_line(line, start, path)
-                continue
-            elif len(buff + line) > self.max_chunk_size:
+            if len(line + buff) > self.max_chunk_size:
                 self.add_chunk(buff, start, path)
                 start += len(buff)
                 buff = ""
-            buff += line
 
-        if buff:
-            self.add_chunk(buff, start, path)
+            if len(line) > self.max_chunk_size:
+                start = self.chunk_line(line, start, path)
+            else:
+                buff += line
+
+        self.add_chunk(buff, start, path)
