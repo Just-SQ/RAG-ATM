@@ -1,9 +1,11 @@
+
 import fire
 from typing import Callable
 from .cli import Cli
 
 
 def main() -> None:
+    """Expose the CLI commands through Python Fire."""
     cli = Cli()
     commands: dict[str, Callable] = {
         "index": cli.index,

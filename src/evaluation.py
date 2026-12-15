@@ -1,3 +1,4 @@
+
 from pydantic import ValidationError
 from typing import Any
 from .models import StudentSearchResults, MinimalSearchResults
@@ -5,10 +6,28 @@ import json
 
 
 class Evaluation:
+    """Compute recall@k the same way as the moulinette.
+
+    A question counts as found at rank r when a retrieved source at
+    position r is in the same file as the reference source and their
+    character ranges have an IoU of at least 0.05.
+    """
 
     def load_answers(
         self, student_path: str, answer_path: str
     ) -> tuple[StudentSearchResults, dict[str, Any]]:
+        """Load the search results and the reference dataset.
+
+        Args:
+            student_path: JSON file following StudentSearchResults.
+            answer_path: Ground-truth AnsweredQuestions dataset.
+
+        Returns:
+            The validated search results and the raw reference data.
+
+        Raises:
+            ValueError: If the search results do not match the model.
+        """
         try:
             with open(student_path) as f:
                 student = StudentSearchResults.model_validate_json(f.read())
@@ -22,6 +41,19 @@ class Evaluation:
     def get_recall(
         self, student_path: str, answer_path: str
     ) -> dict[str, float]:
+        """Compute recall@1, 3, 5 and 10.
+
+        Args:
+            student_path: JSON file following StudentSearchResults.
+            answer_path: Ground-truth AnsweredQuestions dataset.
+
+        Returns:
+            A mapping such as {"recall@5": 0.86}, values from 0 to 1.
+
+        Raises:
+            ValueError: If both files do not have the same number of
+                questions.
+        """
         std_answrs, real_answers = self.load_answers(
             student_path, answer_path
         )
@@ -67,6 +99,8 @@ class Evaluation:
                     )
                     intersection: int = min_last - max_first
                     union: int = max_last - min_first
+                    if union <= 0:
+                        continue
                     IoU: float = intersection / union
                     if IoU >= 0.05:
                         if position < 1:
@@ -77,7 +111,7 @@ class Evaluation:
                             eval_res["recall@5"] += 1
                         if position < 10:
                             eval_res["recall@10"] += 1
-                        break  # if a question hits again
+                        break
 
         results: dict[str, float] = {
             key: value / std_qst_nbr

@@ -1,32 +1,49 @@
+
 from .models import MinimalSource
 from transformers import pipeline
 
 
 class TextGenerator:
+    """Generate answers grounded in retrieved sources.
+
+    Attributes:
+        generator: Hugging Face text-generation pipeline for
+            Qwen/Qwen3-0.6B.
+    """
+
     def __init__(self) -> None:
-        self.generator = pipeline("text-generation", model="Qwen/Qwen3-0.6B")
+        """Load the Qwen/Qwen3-0.6B model."""
+        self.generator = pipeline(
+            "text-generation", model="Qwen/Qwen3-0.6B"
+        )
 
     def load_content(self, start: int, end: int, path: str) -> str:
+        """Read the text of a source.
+
+        Args:
+            start: Index of the first character.
+            end: Index right after the last character.
+            path: Path of the file.
+
+        Returns:
+            The characters of the file between start and end.
+        """
         with open(path) as f:
             content: str = f.read()
 
         return content[start:end]
 
     def get_usr_msg(self, top_k: list[MinimalSource], query: str) -> str:
-        user_msg: str = "Context:\n"
-        for i, minisrc in enumerate(top_k, 1):
-            start: int = minisrc.first_character_index
-            end: int = minisrc.last_character_index
-            path: str = minisrc.file_path
-            content: str = self.load_content(start, end, path)
-            user_msg += f"Text [{i}] in path {path}:\n{content}\n\n"
-        user_msg += f"Question: {query}\n"
-        return user_msg
+        """Build the prompt: instructions, numbered sources, question.
 
-    def generate(self, top_k: list[MinimalSource], query: str) -> str:
-        if not top_k:
-            return "There is no sources"
-        sys_msg: str = (
+        Args:
+            top_k: Retrieved sources, best first.
+            query: The question to answer.
+
+        Returns:
+            The full prompt given to the model.
+        """
+        user_msg: str = (
             "You are an assistant that answers questions about the vLLM "
             "codebase and documentation.\n"
             "Rules:\n"
@@ -41,20 +58,43 @@ class TextGenerator:
             "function, class, file and parameter names exactly as written "
             "in the context.\n"
             "5. If the context does not contain the answer, reply exactly: "
-            "\"I don't know based on the provided context.\""
+            "\"I don't know based on the provided context.\"\n"
+            "Context:\n"
         )
+        max_topk_context: int = 10
+
+        for i, minisrc in enumerate(top_k, 1):
+            start: int = minisrc.first_character_index
+            end: int = minisrc.last_character_index
+            path: str = minisrc.file_path
+            content: str = self.load_content(start, end, path)
+            user_msg += f"Text [{i}] in path {path}:\n{content}\n\n"
+            if i >= max_topk_context:
+                break
+        user_msg += f"Question: {query}\n<think> </think>"
+        return user_msg
+
+    def generate(self, top_k: list[MinimalSource], query: str) -> str:
+        """Generate an answer to a question from its sources.
+
+        Args:
+            top_k: Retrieved sources, best first.
+            query: The question to answer.
+
+        Returns:
+            The generated answer, or a fixed message if there are no
+            sources.
+        """
+        if not top_k:
+            return "There is no sources"
+
         usr_msg: str = self.get_usr_msg(top_k, query)
-        messages: list[dict[str, str]] = [
-            {"role": "system", "content": sys_msg},
-            {"role": "user", "content": usr_msg},
-        ]
 
-        out = self.generator(
-            messages,
-            max_new_tokens=256,
+        out: list[dict[str, str]] = self.generator(
+            usr_msg,
             do_sample=False,
-            tokenizer_encode_kwargs={"enable_thinking": False},
+            return_full_text=False
         )
 
-        answer: str = out[0]["generated_text"][-1]["content"]
+        answer: str = out[0]["generated_text"]
         return answer

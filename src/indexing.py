@@ -1,3 +1,4 @@
+
 from collections import Counter
 import math
 import os
@@ -8,15 +9,30 @@ from .models import MinimalSource
 from .tokenizing import Tokenizer
 
 
-# Index: each chunk, the words it contain and how many time
-# Inverted Index: each word, which chunk contain it and how many time
-# it's better cause if we have the word we don't have to go through each chunk
 class InvertedIndex:
+    """Precomputed statistics that make BM25 queries fast.
+
+    Attributes:
+        tokenizer: Tokenizer applied to every chunk.
+        index: Dictionary with the keys "chunks" (location of each
+            chunk), "lengths" (number of terms of each chunk),
+            "avgdl" (average chunk length), "terms" (term to list of
+            [chunk id, term frequency]) and "idf" (term to IDF).
+    """
+
     def __init__(self) -> None:
+        """Create an empty index."""
         self.tokenizer: Tokenizer = Tokenizer()
         self.index: dict[str, Any] = {}
 
     def build(self, chunks: list[MinimalSource]) -> None:
+        """Tokenize every chunk and compute the BM25 statistics.
+
+        A chunk id is the position of the chunk in the chunks list.
+
+        Args:
+            chunks: All the chunks of the corpus.
+        """
         # list of list[start, end, file_path] (position is chunk id)
         self.index["chunks"] = []
         # list of chunk's number of token (position is chunk id) list[int]
@@ -59,11 +75,17 @@ class InvertedIndex:
             )
 
     def save(self) -> None:
+        """Write the index to data/processed/index.json."""
         os.makedirs("data/processed", exist_ok=True)
         with open("data/processed/index.json", "w") as f:
             json.dump(self.index, f, indent=2)
 
     def load(self) -> None:
+        """Read the index from data/processed/index.json.
+
+        Raises:
+            ValueError: If the index has not been built yet.
+        """
         try:
             with open("data/processed/index.json", "r") as f:
                 self.index = json.load(f)
