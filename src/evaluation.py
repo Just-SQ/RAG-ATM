@@ -57,7 +57,6 @@ class Evaluation:
         std_answrs, real_answers = self.load_answers(
             student_path, answer_path
         )
-
         std_srch_res: list[MinimalSearchResults] = std_answrs.search_results
         real_srch_res = real_answers["rag_questions"]
         std_qst_nbr: int = len(std_srch_res)
@@ -78,40 +77,44 @@ class Evaluation:
             "recall@10": 0
         }
         for std_answr, real_answr in zip(std_srch_res, real_srch_res):
-            real = real_answr["sources"][0]
-            for position, std in enumerate(std_answr.retrieved_sources):
-                if std.file_path == real["file_path"]:
-                    max_first: int = max(
-                        std.first_character_index,
-                        real["first_character_index"]
-                    )
-                    min_first: int = min(
-                        std.first_character_index,
-                        real["first_character_index"]
-                    )
-                    max_last: int = max(
-                        std.last_character_index,
-                        real["last_character_index"]
-                    )
-                    min_last: int = min(
-                        std.last_character_index,
-                        real["last_character_index"]
-                    )
-                    intersection: int = min_last - max_first
-                    union: int = max_last - min_first
-                    if union <= 0:
-                        continue
-                    IoU: float = intersection / union
-                    if IoU >= 0.05:
-                        if position < 1:
-                            eval_res["recall@1"] += 1
-                        if position < 3:
-                            eval_res["recall@3"] += 1
-                        if position < 5:
-                            eval_res["recall@5"] += 1
-                        if position < 10:
-                            eval_res["recall@10"] += 1
-                        break
+            if std_answr.question_id != real_answr["question_id"]:
+                raise ValueError("The question in the AnsweredQuestions "
+                                 "are not the same as StudentAnswers")
+            for real in real_answr["sources"]:
+                for position, std in enumerate(std_answr.retrieved_sources):
+                    if std.file_path == real["file_path"]:
+                        max_first: int = max(
+                            std.first_character_index,
+                            real["first_character_index"]
+                        )
+                        min_first: int = min(
+                            std.first_character_index,
+                            real["first_character_index"]
+                        )
+                        max_last: int = max(
+                            std.last_character_index,
+                            real["last_character_index"]
+                        )
+                        min_last: int = min(
+                            std.last_character_index,
+                            real["last_character_index"]
+                        )
+                        intersection: int = min_last - max_first
+                        union: int = max_last - min_first
+                        if union <= 0:
+                            continue
+                        IoU: float = intersection / union
+                        if IoU >= 0.05:
+                            found_one: float = 1 / len(real_answr["sources"])
+                            if position < 1:
+                                eval_res["recall@1"] += found_one
+                            if position < 3:
+                                eval_res["recall@3"] += found_one
+                            if position < 5:
+                                eval_res["recall@5"] += found_one
+                            if position < 10:
+                                eval_res["recall@10"] += found_one
+                            break
 
         results: dict[str, float] = {
             key: value / std_qst_nbr

@@ -98,6 +98,8 @@ class Cli:
             query: The question to search for.
             k: Number of sources to print.
         """
+        if not type(k) is int:
+            raise ValueError("k must be an integer")
         self.idx.load()
         bm25_calculator = Bm25(self.idx.index)
         top_k: list[MinimalSource] = self.search_top_k(
@@ -145,6 +147,8 @@ class Cli:
             k: Number of sources per question.
             save_directory: Directory of the StudentSearchResults file.
         """
+        if not type(k) is int:
+            raise ValueError("k must be an integer")
         self.idx.load()
         bm25_calculator = Bm25(self.idx.index)
 
@@ -184,6 +188,8 @@ class Cli:
         Returns:
             The generated answer, printed by Fire.
         """
+        if not type(k) is int:
+            raise ValueError("k must be an integer")
         self.idx.load()
         bm25_calculator = Bm25(self.idx.index)
         top_k: list[MinimalSource] = self.search_top_k(
